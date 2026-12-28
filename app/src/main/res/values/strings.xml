@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">Online Agency</string>
+    <string name="tagline">দ্রুত • নির্ভরযোগ্য • নিরাপদ</string>
+    <string name="welcome_title">স্বাগতম ONLINE AGENCY</string>
+    <string name="welcome_subtitle">আপনার প্রয়োজনীয় সকল ডিজিটাল সার্ভিস এখন এক জায়গায়। সহজেই সার্ভিস অর্ডার করুন।</string>
+    <string name="view_services">সার্ভিস দেখুন</string>
+    <string name="my_wallet_balance">আমার ওয়ালেট ব্যালেন্স</string>
+    <string name="current_balance">বর্তমান ব্যালেন্স</string>
+    <string name="recharge_action">+ রিচার্জ</string>
+    <string name="service_categories">সার্ভিস ক্যাটাগরি</string>
+    <string name="recent_orders">সাম্প্রতিক অর্ডার</string>
+    <string name="all_services">সকল সার্ভিস</string>
+    <string name="search_services">সার্ভিস খুঁজুন…</string>
+    <string name="order_now">অর্ডার</string>
+    <string name="order_history">অর্ডার হিস্টোরি</string>
+    <string name="wallet_recharge">ওয়ালেট রিচার্জ</string>
+    <string name="payment_method">পেমেন্ট মেথড</string>
+    <string name="recharge_amount_label">রিচার্জ পরিমাণ (₹)</string>
+    <string name="transaction_id_label">Transaction ID</string>
+    <string name="send_recharge_request">রিচার্জ রিকোয়েস্ট পাঠান</string>
+    <string name="recharge_notice">পেমেন্ট করার পর Transaction ID দিয়ে রিকোয়েস্ট পাঠান। অ্যাডমিন যাচাই করে ব্যালেন্স যোগ করবেন।</string>
+    <string name="recharge_history">রিচার্জ হিস্টোরি</string>
+    <string name="my_profile">আমার প্রোফাইল</string>
+    <string name="update_profile">প্রোফাইল আপডেট</string>
+    <string name="logout">লগআউট</string>
+    <string name="sign_in_google">Google দিয়ে সাইন ইন করুন</string>
+    <string name="admin_panel">অ্যাডমিন কন্ট্রোল প্যানেল</string>
+    <string name="nav_home">হোম</string>
+    <string name="nav_services">সার্ভিস</string>
+    <string name="nav_history">হিস্টোরি</string>
+    <string name="nav_recharge">রিচার্জ</string>
+    <string name="nav_profile">প্রোফাইল</string>
+    <string name="cd_brand_logo">Online Agency লোগো</string>
+    <string name="cd_hero_banner">Online Agency ডিজিটাল সার্ভিস ব্যানার</string>
+    <string name="cd_auth_illustration">নিরাপদ ডিজিটাল সার্ভিস ইলাস্ট্রেশন</string>
+    <string name="cd_copy_number">পেমেন্ট নম্বর কপি করুন</string>
+</resources>

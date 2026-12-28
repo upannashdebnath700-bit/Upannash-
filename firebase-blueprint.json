@@ -1,0 +1,138 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile and wallet balance for Online Agency.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "name": { "type": "string", "description": "Full display name." },
+        "email": { "type": "string", "description": "Google account email address." },
+        "phone": { "type": "string", "description": "Contact mobile number." },
+        "photoUrl": { "type": "string", "description": "Optional profile photo URL." },
+        "balance": { "type": "number", "description": "Current wallet balance in INR." },
+        "lastOrderId": { "type": "string", "description": "ID of the most recent order debited atomically." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when account was created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when account was last updated." }
+      },
+      "required": ["userId", "name", "email", "balance", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted allowlist entry for agency administrators.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "description": "Admin email address." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "ServiceCategory": {
+      "title": "ServiceCategory",
+      "description": "Digital service category shown on Home and Services tabs.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Category display name." },
+        "iconKey": { "type": "string", "description": "Icon identifier key (badge, computer, description, build)." },
+        "sortOrder": { "type": "integer", "description": "Display ordering index." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["name", "iconKey", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "ServiceItem": {
+      "title": "ServiceItem",
+      "description": "Individual digital service offered for purchase via wallet balance.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string", "description": "Parent category document ID." },
+        "name": { "type": "string", "description": "Service name." },
+        "description": { "type": "string", "description": "Optional short description." },
+        "price": { "type": "number", "description": "Price in INR." },
+        "active": { "type": "boolean", "description": "Whether the service is available for ordering." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["categoryId", "name", "price", "active", "createdAt", "updatedAt"]
+    },
+    "ServiceOrder": {
+      "title": "ServiceOrder",
+      "description": "Customer order created atomically with a wallet debit.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "userEmail": { "type": "string", "description": "Owner email." },
+        "userName": { "type": "string", "description": "Owner display name." },
+        "serviceId": { "type": "string", "description": "Ordered service document ID." },
+        "serviceName": { "type": "string", "description": "Snapshot of ordered service name." },
+        "categoryId": { "type": "string", "description": "Snapshot of parent category ID." },
+        "price": { "type": "number", "description": "Charged amount in INR matching catalog price." },
+        "info": { "type": "string", "description": "Required customer instructions/details for the order." },
+        "status": { "type": "string", "enum": ["Pending", "Processing", "Completed", "Rejected"], "description": "Order workflow state." },
+        "adminNote": { "type": "string", "description": "Optional admin response or delivery note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "userEmail", "userName", "serviceId", "serviceName", "categoryId", "price", "info", "status", "createdAt", "updatedAt"]
+    },
+    "RechargeRequest": {
+      "title": "RechargeRequest",
+      "description": "Customer request to top up wallet balance after external payment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "userEmail": { "type": "string", "description": "Owner email." },
+        "userName": { "type": "string", "description": "Owner display name." },
+        "amount": { "type": "number", "description": "Requested recharge amount in INR (>= 10)." },
+        "transactionId": { "type": "string", "description": "External payment transaction ID." },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"], "description": "Verification status." },
+        "adminNote": { "type": "string", "description": "Optional admin verification note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "userEmail", "userName", "amount", "transactionId", "status", "createdAt", "updatedAt"]
+    },
+    "PaymentSettings": {
+      "title": "PaymentSettings",
+      "description": "Agency payment instructions shown on the Wallet Recharge screen.",
+      "type": "object",
+      "properties": {
+        "method": { "type": "string", "description": "Payment method label (e.g. UPI)." },
+        "number": { "type": "string", "description": "UPI ID or payment account number." },
+        "instructions": { "type": "string", "description": "Payment instructions for users." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["method", "number", "instructions", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user private profile and wallet balance."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role allowlist."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ServiceCategory" },
+      "description": "Public service categories."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ServiceItem" },
+      "description": "Public service catalog."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ServiceOrder" },
+      "description": "Customer service orders."
+    },
+    "/recharges/{rechargeId}": {
+      "schema": { "$ref": "#/entities/RechargeRequest" },
+      "description": "Customer wallet recharge requests."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PaymentSettings" },
+      "description": "Agency configuration document (payment)."
+    }
+  }
+}

@@ -1,0 +1,291 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email == 'upannashdebnath700@gmail.com' &&
+          request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isRecentTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Domain Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.balance is number && data.balance >= 0 && data.balance <= 10000000 &&
+        (!('lastOrderId' in data) || (data.lastOrderId is string && data.lastOrderId.size() <= 128)) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidAtomicOrderDebit(userId) {
+      let orderId = incoming().lastOrderId;
+      let orderAfter = getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      let serviceData = get(/databases/$(database)/documents/services/$(orderAfter.serviceId)).data;
+      return orderId is string && isValidId(orderId) &&
+        (!('lastOrderId' in existing()) || existing().lastOrderId != orderId) &&
+        incoming().balance < existing().balance &&
+        incoming().balance >= 0 &&
+        existsAfter(/databases/$(database)/documents/orders/$(orderId)) &&
+        orderAfter.userId == userId &&
+        orderAfter.status == 'Pending' &&
+        orderAfter.price == serviceData.price &&
+        serviceData.active == true &&
+        (existing().balance - incoming().balance) >= (orderAfter.price - 0.001) &&
+        (existing().balance - incoming().balance) <= (orderAfter.price + 0.001);
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 30 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidService(data) {
+      return data.categoryId is string && isValidId(data.categoryId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+        data.price is number && data.price > 0 && data.price <= 100000 &&
+        data.active is bool &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['Pending', 'Processing', 'Completed', 'Rejected'];
+    }
+
+    function isValidOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 120 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+        data.serviceId is string && isValidId(data.serviceId) &&
+        data.serviceName is string && data.serviceName.size() >= 1 && data.serviceName.size() <= 100 &&
+        data.categoryId is string && isValidId(data.categoryId) &&
+        data.price is number && data.price > 0 && data.price <= 100000 &&
+        data.info is string && data.info.size() >= 1 && data.info.size() <= 1500 &&
+        isValidOrderStatus(data.status) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function matchesServiceAndAtomicDebit(orderId) {
+      let serviceData = get(/databases/$(database)/documents/services/$(incoming().serviceId)).data;
+      let userBefore = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      let userAfter = getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return serviceData.active == true &&
+        incoming().price == serviceData.price &&
+        incoming().serviceName == serviceData.name &&
+        incoming().categoryId == serviceData.categoryId &&
+        userAfter.lastOrderId == orderId &&
+        userAfter.balance >= 0 &&
+        (userBefore.balance - userAfter.balance) >= (incoming().price - 0.001) &&
+        (userBefore.balance - userAfter.balance) <= (incoming().price + 0.001);
+    }
+
+    function isValidRechargeStatus(status) {
+      return status in ['Pending', 'Approved', 'Rejected'];
+    }
+
+    function isValidRecharge(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 120 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80 &&
+        data.amount is number && data.amount >= 10 && data.amount <= 100000 &&
+        data.transactionId is string && data.transactionId.size() >= 3 && data.transactionId.size() <= 80 &&
+        isValidRechargeStatus(data.status) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 500)) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentSettings(data) {
+      return data.method is string && data.method.size() >= 1 && data.method.size() <= 50 &&
+        data.number is string && data.number.size() >= 1 && data.number.size() <= 100 &&
+        data.instructions is string && data.instructions.size() <= 500 &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    // --- /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().balance == 0 &&
+        incoming().keys().hasAll(['userId', 'name', 'email', 'balance', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'email', 'phone', 'photoUrl', 'balance', 'lastOrderId', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'photoUrl', 'balance', 'updatedAt'])) ||
+          (request.auth.uid == userId &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'photoUrl', 'updatedAt'])) ||
+          (request.auth.uid == userId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'lastOrderId', 'updatedAt']) &&
+            isValidAtomicOrderDebit(userId))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // --- /admins/{userId} ---
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    // --- /categories/{categoryId} ---
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin() &&
+        isValidId(categoryId) &&
+        incoming().keys().hasAll(['name', 'iconKey', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'iconKey', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidCategory(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'iconKey', 'sortOrder', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // --- /services/{serviceId} ---
+    match /services/{serviceId} {
+      allow get: if isSignedIn() && isValidId(serviceId);
+      allow list: if isSignedIn();
+
+      allow create: if isAdmin() &&
+        isValidId(serviceId) &&
+        incoming().keys().hasAll(['categoryId', 'name', 'price', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['categoryId', 'name', 'description', 'price', 'active', 'createdAt', 'updatedAt']) &&
+        isValidService(incoming()) &&
+        exists(/databases/$(database)/documents/categories/$(incoming().categoryId));
+
+      allow update: if isAdmin() &&
+        isValidId(serviceId) &&
+        isValidService(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'name', 'description', 'price', 'active', 'updatedAt']) &&
+        exists(/databases/$(database)/documents/categories/$(incoming().categoryId));
+
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    // --- /orders/{orderId} ---
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(orderId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().keys().hasAll(['userId', 'userEmail', 'userName', 'serviceId', 'serviceName', 'categoryId', 'price', 'info', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'userEmail', 'userName', 'serviceId', 'serviceName', 'categoryId', 'price', 'info', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+        isValidOrder(incoming()) &&
+        matchesServiceAndAtomicDebit(orderId);
+
+      allow update: if isAdmin() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().price == existing().price &&
+        incoming().serviceId == existing().serviceId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // --- /recharges/{rechargeId} ---
+    match /recharges/{rechargeId} {
+      allow get: if isSignedIn() && isValidId(rechargeId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(rechargeId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'Pending' &&
+        incoming().keys().hasAll(['userId', 'userEmail', 'userName', 'amount', 'transactionId', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'userEmail', 'userName', 'amount', 'transactionId', 'status', 'adminNote', 'createdAt', 'updatedAt']) &&
+        isValidRecharge(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(rechargeId) &&
+        isValidRecharge(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().amount == existing().amount &&
+        incoming().transactionId == existing().transactionId &&
+        existing().status == 'Pending' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(rechargeId);
+    }
+
+    // --- /settings/{settingId} ---
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && settingId == 'payment';
+      allow list: if false;
+
+      allow create, update: if isAdmin() &&
+        settingId == 'payment' &&
+        incoming().keys().hasAll(['method', 'number', 'instructions', 'updatedAt']) &&
+        incoming().keys().hasOnly(['method', 'number', 'instructions', 'updatedAt']) &&
+        isValidPaymentSettings(incoming());
+
+      allow delete: if false;
+    }
+  }
+}
